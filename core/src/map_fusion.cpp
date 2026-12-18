@@ -901,7 +901,21 @@ struct MapFusion::Impl
         int len_loop_list = loop_list.size() - 1;
         int id_bin_this = std::get<1>(loop_list[len_loop_list]);
 
-        if (_initial_loop.first == -1) {
+        // #! 업데이트 — PCM 결과가 바뀌어도 최신 후보가 승인됐다는 보장은 없다.
+        // 원본이 고른 최신 후보만 검사한다. 이전 후보로 대체하지 않는다.
+        const auto accepted = [this](int peer, int index) {
+            const auto it = _loop_accept_queue.find(peer);
+            return it != _loop_accept_queue.end() &&
+                   std::binary_search(it->second.begin(), it->second.end(), index);
+        };
+        if (_use_pcm && !accepted(_robot_this_th, len_loop_list))
+            return;
+
+        // 수정 전: if (_initial_loop.first == -1) {
+        // #! 업데이트 — 기준 루프가 빠지면 최초 초기화와 똑같이 기준만 저장한다.
+        // 최초 및 재설정 회차에는 두 로봇 모두에 보정 제약을 보내지 않는다.
+        if (_initial_loop.first == -1 ||
+            (_use_pcm && !accepted(_initial_loop.first, _initial_loop.second))) {
             _initial_loop.first = _robot_this_th;
             _initial_loop.second = len_loop_list;
             _id_bin_last = id_bin_this;
